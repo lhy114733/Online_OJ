@@ -35,6 +35,21 @@ namespace ns_control
             _load--;
             if(_mutex) _mutex->unlock();
         }
+        void ResetLoad()
+        {
+            if(_mutex) _mutex->lock();
+            _load = 0;
+            if(_mutex) _mutex->unlock();
+        }
+        uint64_t Load()
+        {
+            uint64_t load = 0;
+            if (_mutex) _mutex->lock();
+            _load = load;
+            if (_mutex) _mutex->unlock();
+            // 为什么不能直接返回_load??
+            return load;
+        }
     };
 
     const std::string machine_conf_file_name = "./conf/service_machine.conf";
@@ -55,6 +70,7 @@ namespace ns_control
                 return false;
             }
             std::string line;
+            int i = 0;
             while(std::getline(in, line))
             {
                 std::vector<std::string> tokens;
@@ -70,7 +86,7 @@ namespace ns_control
                 m._load = 0;
                 m._mutex = new std::mutex();
 
-                _online.push_back(_machines.size()); //在线机器插入一个 数组分布0:0,1:1,2:2,... 
+                _online.push_back(i++);  
                 _machines.push_back(m);
             }
             in.close();
@@ -81,12 +97,70 @@ namespace ns_control
         {
             assert(LoadMachine());
         }
-        void SmartChoice()
+        bool SmartChoice(int* id, Machine* machine) // 为啥用二级指针
         {
-            for(auto m : _online)
+            _mutex.lock();
+            int size = _online.size();
+            if(size == 0)
             {
-                
+                _mutex.unlock();
+                std::cout << "所有后端主机已离线" << std::endl;
+                return false;
             }
+            uint64_t min_load = _machines[_online[0]].Load();
+            for(int i = 1; i < size; i++)
+            {
+                if(min_load > _machines[_online[i]].Load())
+                {
+                    min_load = _machines[_online[i]].Load(); // 最小负载
+                    *id = _online[i]; // 主机id
+                    *machine = _machines[_online[i]]; // 主机id对于的machine
+                }
+            }
+            _mutex.unlock();
+            return true;
+        }
+        void OfflineMachine(int id)
+        {
+            _mutex.lock();
+            for(auto iter = _online.begin(); iter < _online.end(); iter++)
+            {
+                if(*iter == id)
+                {
+                    _machines[id].ResetLoad();
+                    _online.erase(iter);
+                    _offline.push_back(id);
+                }
+            }
+            _mutex.unlock();
+        }
+        void OnlineMachine()
+        {
+            //我们统一上线，后面统一解决
+            _mutex.lock();
+            _online.insert(_online.end(), _offline.begin(), _offline.end());
+            _offline.erase(_offline.begin(), _offline.end());
+            _mutex.unlock();
+
+            std::cout << "所有的主机有上线啦!" << "\n";
+        }
+        //for test
+        void ShowMachines()
+        {
+             _mutex.lock();
+             std::cout << "当前在线主机列表: ";
+             for(auto &id : _online)
+             {
+                 std::cout << id << " ";
+             }
+             std::cout << std::endl;
+             std::cout << "当前离线主机列表: ";
+             for(auto &id : _offline)
+             {
+                 std::cout << id << " ";
+             }
+             std::cout << std::endl;
+             _mutex.unlock();
         }
     };
 
@@ -95,6 +169,7 @@ namespace ns_control
         private:
         Model _model;
         View _view;
+        LoadBlance _lb;
         public:
         Control()
         {}
@@ -139,10 +214,13 @@ namespace ns_control
             Json::StyledWriter writer;
             std::string for_compile_json = writer.write(for_compile_value);
             // 3. 负载均衡选择一个判题机器
+            // 机器可能挂掉，一次只能找一个负载最低的，所以要循环找，直到全部挂掉
             while(1) 
             {
-                SmartChoice();
-
+                int id;
+                Machine m;
+                // 这里选择负载最低的数字的时候，判断不出来主机是否挂掉(都是从online上找的)，等后边用这个主机的时候才知道有没有挂点
+                _lb.SmartChoice(&id, &m);
             }
 
         }

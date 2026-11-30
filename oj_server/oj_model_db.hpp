@@ -1,5 +1,6 @@
 #pragma once
 
+#include <mysql/mysql.h>
 #include <iostream>
 #include <fstream>
 #include <unordered_map>
