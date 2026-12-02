@@ -1,3 +1,4 @@
+#pragma once
 #include <mutex>
 #include <assert.h>
 
@@ -5,14 +6,14 @@
 #include <jsoncpp/json/reader.h>
 #include <jsoncpp/json/writer.h>
 #include "oj_view.hpp"
-#include "oj_model.hpp"
+#include "oj_model_db.hpp"
 #include "../comm/httplib.h"
 #include "../comm/log.hpp"
 
 namespace ns_control 
 {
     using namespace ns_view;
-    using namespace ns_model;
+    using namespace ns_model_db;
     using namespace ns_log;
 
     class Machine 

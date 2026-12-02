@@ -13,7 +13,7 @@
 // 根据题目list文件，加载所有的题目信息到内存中
 // model: 主要用来和数据进行交互，对外提供访问数据的接口
 
-namespace ns_model
+namespace ns_model_db
 {
     using namespace std;
     using namespace ns_log;
@@ -90,7 +90,7 @@ namespace ns_model
                 out->push_back(q);
             }
             // 释放结果空间
-            free(res);
+            mysql_free_result(res);
             // 关闭mysql连接
             mysql_close(my);
 

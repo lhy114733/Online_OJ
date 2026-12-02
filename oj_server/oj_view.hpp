@@ -5,11 +5,13 @@
 #include <ctemplate/template.h>
 
 // #include "oj_model.hpp"
-#include "oj_model.hpp"
+// 用 MySQL 版: 必须和 oj_control.hpp 用同一个 Model/Question，
+// 两个都 include 的话 ns_model::Model 和 ns_model_db::Model 会二义
+#include "oj_model_db.hpp"
 
 namespace ns_view
 {
-    using namespace ns_model;
+    using namespace ns_model_db;
 
     const std::string template_path = "./template_html/";
 
