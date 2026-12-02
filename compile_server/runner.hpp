@@ -29,7 +29,7 @@ namespace ns_runner
             _cpu_limit.rlim_max = RLIM_INFINITY;
             setrlimit(RLIMIT_CPU,&_cpu_limit);
             struct rlimit _mem_limit;
-            _mem_limit.rlim_cur = mem_limit;
+            _mem_limit.rlim_cur = mem_limit * 1024;
             _mem_limit.rlim_max = RLIM_INFINITY;
             setrlimit(RLIMIT_AS,&_mem_limit);
         }

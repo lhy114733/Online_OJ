@@ -50,7 +50,8 @@ namespace ns_compiler
                 dup2(compile_err,2);
                 //g++ file_name file_name.cc
                 execlp("g++","g++",\
-                PathUtil::Src(file_name).c_str(),"-o",PathUtil::Exe(file_name).c_str(), nullptr);
+                PathUtil::Src(file_name).c_str(),"-o",PathUtil::Exe(file_name).c_str(),\
+                "-D", "COMPILER_ONLINE", "-std=c++11", nullptr);
                 
                 //走到这里说明g++失败了
                 std::cout << "g++启动失败，可能是参数问题" << std::endl;

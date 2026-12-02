@@ -16,7 +16,7 @@
 const std::string questins_list = "./questions/questions.list";
 const std::string questins_path = "./questions/";
 
-namespace ns_model 
+namespace ns_model_db
 {
     using namespace ns_util;
     struct Question

@@ -6,6 +6,7 @@
 #include <jsoncpp/json/writer.h>
 #include "oj_view.hpp"
 #include "oj_model.hpp"
+#include "../comm/httplib.h"
 
 namespace ns_control 
 {
@@ -45,7 +46,7 @@ namespace ns_control
         {
             uint64_t load = 0;
             if (_mutex) _mutex->lock();
-            _load = load;
+            load = _load;
             if (_mutex) _mutex->unlock();
             // 为什么不能直接返回_load??
             return load;
@@ -74,7 +75,7 @@ namespace ns_control
             while(std::getline(in, line))
             {
                 std::vector<std::string> tokens;
-                StringUtil::SplitString(line, &tokens, " ");
+                StringUtil::SplitString(line, &tokens, ":");
                 if(tokens.size() != 2)
                 {
                     std::cout << "该机器加载失败" << std::endl;
@@ -97,7 +98,7 @@ namespace ns_control
         {
             assert(LoadMachine());
         }
-        bool SmartChoice(int* id, Machine* machine) // 为啥用二级指针
+        bool SmartChoice(int* id, Machine** machine) // 为啥用二级指针
         {
             _mutex.lock();
             int size = _online.size();
@@ -108,13 +109,15 @@ namespace ns_control
                 return false;
             }
             uint64_t min_load = _machines[_online[0]].Load();
+            *id = _online[0];
+            *machine = &_machines[_online[0]];
             for(int i = 1; i < size; i++)
             {
                 if(min_load > _machines[_online[i]].Load())
                 {
                     min_load = _machines[_online[i]].Load(); // 最小负载
                     *id = _online[i]; // 主机id
-                    *machine = _machines[_online[i]]; // 主机id对于的machine
+                    *machine = &_machines[_online[i]]; // 主机id对于的machine
                 }
             }
             _mutex.unlock();
@@ -130,10 +133,12 @@ namespace ns_control
                     _machines[id].ResetLoad();
                     _online.erase(iter);
                     _offline.push_back(id);
+                    break;
                 }
             }
             _mutex.unlock();
         }
+        // 上线所有机器
         void OnlineMachine()
         {
             //我们统一上线，后面统一解决
@@ -173,6 +178,10 @@ namespace ns_control
         public:
         Control()
         {}
+        void RecoveryMachine()
+        {
+            _lb.OnlineMachine();
+        }
         bool OneQuestion(std::string number,std::string* html) //返回一个题目详细内容
         {
             Question q;
@@ -186,7 +195,7 @@ namespace ns_control
         bool AllQuestions(std::string* html) //返回题目列表
         {
             std::vector<Question> qs;
-            if(_model.GetAllQuestions(&qs))
+            if(!_model.GetAllQuestions(&qs))
             {
                 return false;
             }
@@ -209,18 +218,45 @@ namespace ns_control
             Json::Value for_compile_value;
             for_compile_value["code"] = code + '\n' + q.tail;
             for_compile_value["input"] = in_value["input"].asString();
-            for_compile_value["limit_cpu"] = in_value["limit_cpu"].asInt();
-            for_compile_value["limit_mem"] = in_value["limit_mem"].asInt();
+            for_compile_value["limit_cpu"] = q.cpu_limit;
+            for_compile_value["limit_mem"] = q.mem_limit;
             Json::StyledWriter writer;
             std::string for_compile_json = writer.write(for_compile_value);
             // 3. 负载均衡选择一个判题机器
             // 机器可能挂掉，一次只能找一个负载最低的，所以要循环找，直到全部挂掉
-            while(1) 
+             while(true)
             {
-                int id;
-                Machine m;
-                // 这里选择负载最低的数字的时候，判断不出来主机是否挂掉(都是从online上找的)，等后边用这个主机的时候才知道有没有挂点
-                _lb.SmartChoice(&id, &m);
+                int id = 0;
+                Machine* m = nullptr;
+                if(!_lb.SmartChoice(&id, &m))
+                {
+                    break;
+                }
+
+                // 4. 然后发起http请求，得到结果
+                httplib::Client cli(m->_ip, m->_port);
+                m->IncLoad();
+                std::cout << " 选择主机成功, 主机id: " << id << " 详情: " << m->_ip << ":" << m->_port << " 当前主机的负载是: " << m->Load() << "\n";
+                if(auto res = cli.Post("/Compile_Run", for_compile_json, "application/json;charset=utf-8"))
+                {
+                    // 5. 将结果赋值给out_json
+                    if(res->status == 200)
+                    {
+                        *out_json = res->body;
+                        m->DesLoad();
+                        std::cout << "请求编译和运行服务成功..." << "\n";
+                        break;
+                    }
+                    m->DesLoad();
+                    // _lb.OfflineMachine(id);
+                }
+                else
+                {
+                    //请求失败
+                    std::cout << " 当前请求的主机id: " << id << " 详情: " << m->_ip << ":" << m->_port << " 可能已经离线"<< "\n";
+                    _lb.OfflineMachine(id);
+                    _lb.ShowMachines(); //仅仅是为了用来调试
+                }
             }
 
         }

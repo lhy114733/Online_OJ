@@ -54,7 +54,6 @@ namespace ns_model
             while(std::getline(in , line))
             {
                 tokens.clear();
-                bzero(&q,sizeof(q));
                 StringUtil::SplitString(line, &tokens, " ");
                 if(tokens.size() != 5)
                 {
