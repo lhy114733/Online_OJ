@@ -15,3 +15,6 @@ build/
 .vscode/
 .idea/
 .DS_Store
+
+# 业务层可执行文件（由 oj_server.cc 编译生成）
+oj_server/oj_server
