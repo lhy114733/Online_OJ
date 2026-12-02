@@ -6,12 +6,14 @@
 
 #include "compiler.hpp"
 #include "runner.hpp"
+#include "../comm/log.hpp"
 
 namespace ns_compile_run
 {
     using namespace ns_runner;
     using namespace ns_compiler;
     using namespace ns_util;
+    using namespace ns_log;
     class Compile_run 
     {
         private:
@@ -116,7 +118,7 @@ namespace ns_compile_run
             //编译代码
             if(!Compiler::Compile(file_name)) 
             {
-                std::cout << "编译失败" << std::endl;
+                LOG(WARNING) << "编译失败, 临时文件名: " << file_name << "\n";
                 status_code = -3;
                 out_value["reason"] = "编译错误";
                 goto END;

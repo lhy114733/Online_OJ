@@ -10,6 +10,7 @@
 
 
 #include "../comm/util.hpp"
+#include "../comm/log.hpp"
 
 
 const std::string questins_list = "./questions/questions.list";
@@ -18,6 +19,7 @@ const std::string questins_path = "./questions/";
 namespace ns_model 
 {
     using namespace ns_util;
+    using namespace ns_log;
     struct Question
     {
         std::string number;
@@ -44,7 +46,7 @@ namespace ns_model
             std::ifstream in(list_file_name);
             if(!in.is_open())
             {
-                std::cout << "list文件打开失败" << std::endl;
+                LOG(ERROR) << "题目列表文件打开失败: " << list_file_name << "\n";
                 return false;
             }
 
@@ -57,7 +59,7 @@ namespace ns_model
                 StringUtil::SplitString(line, &tokens, " ");
                 if(tokens.size() != 5)
                 {
-                    std::cout << "该行错误" <<std::endl;
+                    LOG(WARNING) << "题目列表该行格式错误, 已跳过: " << line << "\n";
                     continue;
                 }
                 q.number = tokens[0];
@@ -76,7 +78,7 @@ namespace ns_model
 
                 _questions.insert({q.number,q}); //{}的作用
             }
-            std::cout << "题库加载成功" << std::endl;
+            LOG(INFO) << "题库加载成功, 共 " << _questions.size() << " 道题\n";
             in.close();
             return true;
         }
@@ -84,7 +86,7 @@ namespace ns_model
         {
             if(_questions.size() == 0)
             {
-                std::cout << "获取失败" << std::endl;
+                LOG(WARNING) << "获取题目列表失败: 题库为空\n";
                 return false;
             }
             for(auto &q : _questions)
@@ -97,7 +99,7 @@ namespace ns_model
         {
             auto iter = _questions.find(number);
             if(iter == _questions.end()){
-                std::cout << "没有该题目:" << number << std::endl;
+                LOG(WARNING) << "没有该题目: " << number << "\n";
                 return false;
             }
             (*out) = iter->second;

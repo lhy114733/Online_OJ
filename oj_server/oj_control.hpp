@@ -7,11 +7,13 @@
 #include "oj_view.hpp"
 #include "oj_model.hpp"
 #include "../comm/httplib.h"
+#include "../comm/log.hpp"
 
 namespace ns_control 
 {
     using namespace ns_view;
     using namespace ns_model;
+    using namespace ns_log;
 
     class Machine 
     {
@@ -67,7 +69,7 @@ namespace ns_control
             std::ifstream in(machine_conf_file_name);
             if(!in.is_open())
             {
-                std::cout << "文件打开失败" << std::endl;
+                LOG(ERROR) << "判题机配置文件打开失败: " << machine_conf_file_name << "\n";
                 return false;
             }
             std::string line;
@@ -78,7 +80,7 @@ namespace ns_control
                 StringUtil::SplitString(line, &tokens, ":");
                 if(tokens.size() != 2)
                 {
-                    std::cout << "该机器加载失败" << std::endl;
+                    LOG(WARNING) << "判题机配置行格式错误, 已跳过: " << line << "\n";
                     continue;
                 }
                 Machine m;
@@ -105,7 +107,7 @@ namespace ns_control
             if(size == 0)
             {
                 _mutex.unlock();
-                std::cout << "所有后端主机已离线" << std::endl;
+                LOG(ERROR) << "所有后端判题机均已离线\n";
                 return false;
             }
             uint64_t min_load = _machines[_online[0]].Load();
@@ -147,24 +149,17 @@ namespace ns_control
             _offline.erase(_offline.begin(), _offline.end());
             _mutex.unlock();
 
-            std::cout << "所有的主机有上线啦!" << "\n";
+            LOG(INFO) << "所有判题机已恢复上线, 在线数量: " << _online.size() << "\n";
         }
         //for test
         void ShowMachines()
         {
              _mutex.lock();
-             std::cout << "当前在线主机列表: ";
-             for(auto &id : _online)
-             {
-                 std::cout << id << " ";
-             }
-             std::cout << std::endl;
-             std::cout << "当前离线主机列表: ";
-             for(auto &id : _offline)
-             {
-                 std::cout << id << " ";
-             }
-             std::cout << std::endl;
+             std::string online_str, offline_str;
+             for(auto &id : _online)  online_str  += std::to_string(id) + " ";
+             for(auto &id : _offline) offline_str += std::to_string(id) + " ";
+             LOG(INFO) << "当前在线主机列表: [" << online_str << "] 当前离线主机列表: ["
+                       << offline_str << "]\n";
              _mutex.unlock();
         }
     };
@@ -199,6 +194,9 @@ namespace ns_control
             {
                 return false;
             }
+            sort(qs.begin(), qs.end(), [](const struct Question &q1, const struct Question &q2){
+                    return atoi(q1.number.c_str()) < atoi(q2.number.c_str());
+                });
             _view.AllExpandHtml(qs, html);
             return true;
         }
@@ -236,7 +234,8 @@ namespace ns_control
                 // 4. 然后发起http请求，得到结果
                 httplib::Client cli(m->_ip, m->_port);
                 m->IncLoad();
-                std::cout << " 选择主机成功, 主机id: " << id << " 详情: " << m->_ip << ":" << m->_port << " 当前主机的负载是: " << m->Load() << "\n";
+                LOG(INFO) << "选择判题机 id:" << id << " " << m->_ip << ":" << m->_port
+                          << " 当前负载: " << m->Load() << "\n";
                 if(auto res = cli.Post("/Compile_Run", for_compile_json, "application/json;charset=utf-8"))
                 {
                     // 5. 将结果赋值给out_json
@@ -244,16 +243,18 @@ namespace ns_control
                     {
                         *out_json = res->body;
                         m->DesLoad();
-                        std::cout << "请求编译和运行服务成功..." << "\n";
+                        LOG(INFO) << "题目 " << number << " 判题完成\n";
                         break;
                     }
+                    LOG(WARNING) << "判题机 id:" << id << " 返回 HTTP " << res->status << "\n";
                     m->DesLoad();
                     // _lb.OfflineMachine(id);
                 }
                 else
                 {
                     //请求失败
-                    std::cout << " 当前请求的主机id: " << id << " 详情: " << m->_ip << ":" << m->_port << " 可能已经离线"<< "\n";
+                    LOG(ERROR) << "判题机 id:" << id << " " << m->_ip << ":" << m->_port
+                               << " 请求失败, 可能已经离线\n";
                     _lb.OfflineMachine(id);
                     _lb.ShowMachines(); //仅仅是为了用来调试
                 }

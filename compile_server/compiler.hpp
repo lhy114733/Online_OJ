@@ -8,12 +8,14 @@
 #include <sys/wait.h>
 
 #include "../comm/util.hpp"
+#include "../comm/log.hpp"
 
 
 namespace ns_compiler
 {
     //在这里用命名空间
     using namespace ns_util;
+    using namespace ns_log;
     class Compiler 
     {
         public:
@@ -26,7 +28,7 @@ namespace ns_compiler
             pid_t pid = fork();
             if(pid < 0)
             {
-                std::cout << "fork失败" <<std::endl;
+                LOG(ERROR) << "编译 fork 失败, 临时文件名: " << file_name << "\n";
                 return false;
                 //这里也应该是exit()吧，后续看一下
             }
@@ -38,7 +40,7 @@ namespace ns_compiler
                 int compile_err = open(PathUtil::CompilerErr(file_name).c_str(),O_CREAT | O_WRONLY | O_TRUNC, 0644);
                 if(compile_err < 0) 
                 {
-                    std::cout << "Compile_Err文件创建打开失败" << std::endl;
+                    LOG(ERROR) << "编译错误文件创建失败: " << PathUtil::CompilerErr(file_name) << "\n";
                     // return false;
                     // 注意这里直接终止程序，而不是return false，退出码设置为1，理解两者的区别
                     // return false应该是被编译的程序有错误而失败，而这里的错误是系统造成的，
@@ -54,7 +56,7 @@ namespace ns_compiler
                 "-D", "COMPILER_ONLINE", "-std=c++11", nullptr);
                 
                 //走到这里说明g++失败了
-                std::cout << "g++启动失败，可能是参数问题" << std::endl;
+                LOG(ERROR) << "g++ 启动失败, 可能是参数问题\n";
                 exit(2); //exit理由同上，有bug？？？？
             }
             else 
@@ -66,12 +68,12 @@ namespace ns_compiler
                 //    正常来说子进程退出码是1、2既不是false(编译错误)也不是true(编译成功)，最终在cr模块被识别未-2的状态码，reason未系统内的未知错误
                 if(FileUtil::IsFileExists(PathUtil::Exe(file_name)))
                 {
-                    std::cout << "编译成功" << std::endl;
+                    LOG(INFO) << "编译成功: " << file_name << "\n";
                     return true;
                 }
             }
             // 编译失败
-            std::cout << "编译失败,没有形成可执行程序" <<std::endl;
+            LOG(WARNING) << "编译失败, 没有形成可执行程序: " << file_name << "\n";
             return false;
         }
     };

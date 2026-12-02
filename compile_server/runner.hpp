@@ -9,11 +9,13 @@
 #include <sys/resource.h>
 
 #include "../comm/util.hpp"
+#include "../comm/log.hpp"
 
 
 namespace ns_runner 
 {
     using namespace ns_util;
+    using namespace ns_log;
     class Runner 
     {
         public:
@@ -50,7 +52,7 @@ namespace ns_runner
             int stderr_ = open(PathUtil::Stderr(file_name).c_str(), O_CREAT|O_WRONLY, 0644);
 
             if(stdin_ < 0 || stdout_ < 0 || stderr_ < 0){
-                std::cout << "运行时打开标准文件失败" << std::endl;
+                LOG(ERROR) << "运行时打开标准文件失败, 临时文件名: " << file_name << "\n";
                 return -1; //代表打开文件失败
             }      
 
@@ -61,7 +63,7 @@ namespace ns_runner
                 close(stdout_);
                 close(stderr_);
 
-                std::cout << "运行时fork失败，系统内部问题" <<std::endl; 
+                LOG(ERROR) << "运行时 fork 失败, 系统内部问题, 临时文件名: " << file_name << "\n";
                 return -2;
             }
             else if(pid == 0)
@@ -85,8 +87,16 @@ namespace ns_runner
                 int status = 0;
                 waitpid(pid, &status, 0);
                 // 程序运行异常，一定是因为因为收到了信号！
-                std::cout << "运行完毕, info: " << (status & 0x7F) << std::endl; 
-                return status & 0x7F; //返回信号码，低七位
+                int sig = status & 0x7F;
+                if(sig == 0)
+                {
+                    LOG(INFO) << "运行结束, 正常退出, 临时文件名: " << file_name << "\n";
+                }
+                else
+                {
+                    LOG(WARNING) << "运行结束, 收到信号: " << sig << " 临时文件名: " << file_name << "\n";
+                }
+                return sig; //返回信号码，低七位
                 //什么时候会小于0？？？ 就是上面返回的那个-1、-2，最终在cr模块被归为未知错误(系统内部错误)
                 /*******************************************
                 * 返回值 > 0: 程序异常了，退出时收到了信号，返回值就是对应的信号编号

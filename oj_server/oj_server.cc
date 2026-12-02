@@ -5,6 +5,7 @@
 
 using namespace httplib;
 using namespace ns_control;
+using namespace ns_log;
 
 static Control *ctrl_ptr = nullptr;
 
@@ -15,6 +16,11 @@ void Recovery(int signo)
 
 int main()
 {
+    // 日志都用 "\n" 结尾，重定向到文件时默认是块缓冲，会看不到实时输出；
+    // 打开 unitbuf 让每次输出立即落盘
+    std::cout << std::unitbuf;
+
+    LOG(INFO) << "oj_server 启动\n";
     signal(SIGQUIT, Recovery);
 
     //用户请求的服务路由功能
@@ -52,6 +58,11 @@ int main()
     });
 
     svr.set_base_dir("./wwwroot");
-    svr.listen("0.0.0.0", 8080);
+    LOG(INFO) << "oj_server 监听 0.0.0.0:8080\n";
+    if(!svr.listen("0.0.0.0", 8080))
+    {
+        LOG(FATAL) << "oj_server 监听 8080 失败, 端口可能已被占用\n";
+        return 1;
+    }
     return 0;
 }
